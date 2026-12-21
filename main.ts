@@ -74,9 +74,10 @@ function target(state: BarsState, seq: number): string[] {
     const r = b.now * a.then;
     return l < r ? -1 : l > r ? 1 : 0;
   });
-  // A dip counts when now/then < (10000 - DIP_BPS)/10000, i.e. now*(10000) < then*(10000 - DIP_BPS).
+  // A dip counts when now/then < (10000 - DIP_BPS)/10000, i.e. now*10000 < then*(10000 - DIP_BPS).
+  // (BPS is already a bigint from the shim, so the threshold is built with BigInt(DIP_BPS).)
   return ranked
-    .filter((x) => x.now * BigInt(BPS) < x.then * BigInt(BPS - DIP_BPS))
+    .filter((x) => x.now * BPS < x.then * (BPS - BigInt(DIP_BPS)))
     .slice(0, slots(state))
     .map((x) => x.symbol);
 }
@@ -87,9 +88,9 @@ function exits(state: BarsState): OrderInput[] {
   for (const [symbol, p] of state.positions) {
     const value = state.value(symbol, p.qty);
     const cost = p.cost;
-    if (value * BigInt(BPS) < cost * BigInt(BPS - STOP_BPS)) {
+    if (value * BPS < cost * (BPS - BigInt(STOP_BPS))) {
       out.push({ side: 'sell', symbol, qty: p.qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
-    } else if (value * BigInt(BPS) > cost * BigInt(BPS + TAKE_BPS)) {
+    } else if (value * BPS > cost * (BPS + BigInt(TAKE_BPS))) {
       out.push({ side: 'sell', symbol, qty: p.qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
     } else if (state.seq - (entryBar.get(symbol) ?? state.seq) >= MAX_HOLD_BARS) {
       out.push({ side: 'sell', symbol, qty: p.qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
